@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>굿즈 주사위</title>
+<meta name="claude:search" content="화면을 탭해 3D 주사위를 굴리는 모바일 굿즈 뽑기 게임입니다. 결과에 따라 GO 또는 STOP을 고르며 포토카드와 merch 보상을 정합니다. 화면 가득한 주사위와 중앙 팝업으로 구성된 이벤트용 주사위 게임입니다.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--s:min(60vw,48vh)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{--bg:#000;--ink:#fff;--face:#fff;--dot:#000;--edge:#aaa;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;user-select:none;-webkit-user-select:none}
+body[data-die="B"]{--bg:#fff;--ink:#000;--face:#111;--dot:#fff;--edge:#666}
+#stage{width:100%;height:100%;border:0;background:none;display:grid;place-items:center;perspective:1100px;cursor:pointer;touch-action:manipulation}
+#hop,#tilt,#cube{width:var(--s);height:var(--s);position:relative;transform-style:preserve-3d}
+#tilt{transform:rotateX(-18deg) rotateY(-20deg);transition:transform .4s}
+#tilt.front{transform:rotateX(0deg) rotateY(0deg);transition:transform .7s ease 1.1s}
+#cube{transition:transform 1.8s cubic-bezier(.15,.7,.2,1)}
+#hop.roll{animation:hop 1.8s ease-out}
+@keyframes hop{30%{transform:translateY(-14vh) scale(.82)}70%{transform:translateY(2vh)}84%{transform:translateY(-3vh)}}
+.f{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center;padding:9%;backface-visibility:hidden;background:var(--face);box-shadow:inset 0 0 calc(var(--s)*.12) rgba(128,128,128,.45),inset 0 0 0 2px var(--edge);outline:1px solid var(--edge)}
+.f i{width:68%;aspect-ratio:1;border-radius:50%;background:var(--dot)}
+.f.win{display:grid;grid-template:1fr/1fr;color:var(--dot);font:900 calc(var(--s)*.32)/1 system-ui,sans-serif}
+#veil{position:fixed;inset:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;z-index:5;background:rgba(0,0,0,.95);color:#fff;
+padding:calc(env(safe-area-inset-top,0px) + 68px) 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
+#veil[hidden]{display:none}
+#veil.special{background:#fff;color:#000}
+#veil.sad{background:linear-gradient(180deg,#777,#161616)}
+#card{width:100%;max-width:480px;animation:pop .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+#veil.sad #card{animation:sink 1.4s ease-out}
+@keyframes sink{from{transform:translateY(-50px);opacity:0}}
+h1{font-size:min(10.5vw,8vh,70px);font-weight:900;line-height:1.08;white-space:pre-line}
+#veil.sad h1{color:#ccc}
+#ko{margin-top:14px;font-size:18px;font-weight:700;opacity:.75;word-break:keep-all}
+#desc{margin-top:4vh;font-size:20px;font-weight:700;line-height:1.45;white-space:pre-line;text-wrap:balance}
+#btns{display:flex;gap:12px;margin-top:24px}
+#btns button{flex:1;min-height:68px;border:3px solid #fff;border-radius:20px;font:900 23px/1.2 system-ui,sans-serif;background:#fff;color:#000;cursor:pointer}
+#btns button.stop{background:transparent;color:#fff}
+#veil.special #btns button{border-color:#000;background:#000;color:#fff}
+#veil.special #btns button.stop{background:transparent;color:#000}
+button:focus-visible{outline:3px solid #888;outline-offset:3px}
+#more{visibility:hidden;opacity:0;transition:opacity .4s}
+#more.on{visibility:visible;opacity:1}
+.bit{position:fixed;top:-20px;width:10px;height:16px;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#handle{position:fixed;top:0;left:0;right:0;z-index:6;padding:calc(env(safe-area-inset-top,0px) + 14px) 12px 0;text-align:center;pointer-events:none;font-size:13px;font-weight:600;line-height:1.5}
+#handle span{margin:0 6px}
+#handle b{display:block;font-size:17px;font-weight:900}
+#veil:not([hidden]) ~ #handle{color:#fff}
+#veil.special:not([hidden]) ~ #handle{color:#000}
+@media (prefers-reduced-motion:reduce){#cube{transition-duration:.3s}#hop.roll,#card,#veil.sad #card{animation:none}.bit{display:none}}
+</style>
+</head>
+<body>
+<button id="stage" aria-label="주사위 굴리기"><div id="hop"><div id="tilt"><div id="cube"></div></div></div></button>
+<div id="veil" hidden><div id="card" role="dialog" aria-modal="true" aria-labelledby="ttl"><h1 id="ttl" lang="en"></h1><p id="ko"></p><div id="more"><p id="desc"></p><div id="btns"></div></div></div></div>
+<div id="handle"><span>TikTok</span><span>YouTube</span><span>Instagram</span><b>@KOREEDORI</b></div>
+<script>
+// ===== 번호별 리워드: [영어, 한국어] 여기만 바꾸면 됩니다 =====
+const PC3 = ['PICK 3 PHOTOCARDS!', '원하는 PC 3장 선택 가능'];           // 랜덤 merch 1~3 (4~6은 C 주사위)
+const PC5 = ['PICK 5 PHOTOCARDS!', '원하는 PC 5장 선택 가능'];           // 일반 merch 1~3
+const PICK = ['PICK A MERCH OR ALBUM!', 'merch / album 중 1개 선택 가능']; // 일반 merch 4~5
+const NORMAL_MERCH = {1:PC5, 2:PC5, 3:PC5, 4:PICK, 5:PICK};
+const SPECIAL = ['SPECIAL REWARD!', '원하는 merch 1개, 앨범, 원하는 포카 10장, 폴라로이드 중 선택 가능'];
+// ===== 주사위 눈 1~6의 확률 비중 =====
+const FAIR = [1,1,1,1,1,1], FIRST = [22,22,22,22,8,4], LOW45 = [26,26,26,8,8,6], NO6 = [26,26,26,8,8,0];
+// ==========================================
+const $ = id => document.getElementById(id);
+const PIPS = {1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+// 면 위치와 그 면을 정면으로 돌리는 각도
+const PLACE = {1:'',6:'rotateY(180deg)',2:'rotateY(90deg)',5:'rotateY(-90deg)',3:'rotateX(90deg)',4:'rotateX(-90deg)'};
+const SHOW = {1:[0,0],6:[0,180],2:[0,-90],5:[0,90],3:[-90,0],4:[90,0]};
+let die = 'A', odds = FIRST, next, turns = 0, busy = false, audio, timer;
+
+function setDie(name, win){
+  die = name;
+  document.body.dataset.die = name;
+  $('stage').setAttribute('aria-label', name + ' 주사위 굴리기');
+  $('cube').innerHTML = [1,2,3,4,5,6].map(n => {
+    const isWin = win && n === 6;
+    const face = isWin ? 'WIN' : [0,1,2,3,4,5,6,7,8].map(i => PIPS[n].includes(i) ? '<i></i>' : '<span></span>').join('');
+    return `<div class="f${isWin?' win':''}" style="transform:${PLACE[n]} translateZ(calc(var(--s)/2))">${face}</div>`;
+  }).join('');
+}
+function pick(weights){
+  const total = weights.reduce((a,b) => a + b), a = new Uint8Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= 256 - 256 % total);
+  let r = a[0] % total, i = 0;
+  while (r >= weights[i]) r -= weights[i++];
+  return i + 1;
+}
+function roll(){
+  if (busy || !$('veil').hidden) return;
+  busy = true;
+  audio ||= new (window.AudioContext || window.webkitAudioContext)();
+  audio.resume();
+  $('tilt').classList.add('front');
+  const n = pick(odds), [x,y] = SHOW[n];
+  turns += 3;
+  $('cube').style.transform = `rotateX(${turns*360+x}deg) rotateY(${turns*360+y}deg)`;
+  $('hop').classList.remove('roll'); void $('hop').offsetWidth; $('hop').classList.add('roll');
+  setTimeout(() => {
+    navigator.vibrate?.(60);
+    setTimeout(() => { busy = false; next(n); }, 900);
+  }, 1800);
+}
+function fanfare(big, sad){
+  if (!audio) return;
+  const notes = sad ? [[392,0,.4],[370,.42,.4],[349,.84,.4],[330,1.26,1.4]] : [[523,0,.12],[523,.13,.12],[523,.26,.12],[659,.39,.2],[784,.6,.6],[1047,.6,.6]];
+  if (big) notes.push([880,1.2,.15],[988,1.36,.15],[1047,1.52,1],[1319,1.52,1],[1568,1.52,1],[784,2.6,.2],[1047,2.85,.2],[1319,3.1,1.6],[1568,3.1,1.6],[2093,3.1,1.6]);
+  for (const [f,at,len] of notes){
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+    o.type = 'sawtooth'; o.frequency.value = f;
+    g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+  }
+}
+function confetti(count){
+  const colors = ['#ff3b6b','#ffb800','#2ee6a6','#2e9bff','#a45bff','#ff7a1a'];
+  for (let i = 0; i < count; i++){
+    const e = document.createElement('i');
+    e.className = 'bit';
+    e.style.cssText = `left:${Math.random()*100}%;background:${colors[i%5]};animation-duration:${1.5+Math.random()*1.5}s;animation-delay:${Math.random()*.5}s`;
+    e.onanimationend = () => e.remove();
+    $('veil').appendChild(e);
+  }
+}
+function show([en, ko], desc, buttons, special, sad){
+  $('veil').className = sad ? 'sad' : special ? 'special' : '';
+  clearTimeout(timer);
+  $('ttl').textContent = en.replaceAll(' ', '\n');
+  $('ko').textContent = ko;
+  $('desc').textContent = desc;
+  $('btns').replaceChildren(...buttons.map(([label, fn, cls]) => {
+    const b = document.createElement('button');
+    b.textContent = label; b.className = cls || ''; b.onclick = fn;
+    return b;
+  }));
+  $('more').classList.remove('on');
+  $('veil').hidden = false;
+  fanfare(special, sad);
+  if (!sad) confetti(special ? 140 : 60);
+  timer = setTimeout(() => $('more').classList.add('on'), 3000);
+}
+// 다음 주사위 준비
+function arm(name, handler, weights = FAIR, win){
+  next = handler; odds = weights; setDie(name, win);
+  $('tilt').classList.remove('front');
+  $('veil').hidden = true;
+  document.querySelectorAll('.bit').forEach(e => e.remove());
+}
+// 주사위를 바꾸고 바로 굴림
+function go(name, handler, weights, win){ arm(name, handler, weights, win); busy = true; setTimeout(() => { busy = false; roll(); }, 450); }
+const goStop = (title, desc, onGo, onStop) => show(title, desc, [['GO', onGo], ['STOP', onStop, 'stop']]);
+const done = (title, special, sad) => show(title, sad ? 'Not this time, but this one is yours!' : 'Congratulations!', [['FOLLOW @KOREEDORI', start]], special, sad);
+
+function start(){ arm('A', onA, FIRST); }
+function onA(n){
+  const who = n % 2 ? '걸그룹' : '보이그룹', en = n % 2 ? 'GIRL GROUP' : 'BOY GROUP';
+  if (n <= 2) return show(n === 1 ? ['RANDOM PC!', '랜덤 포카'] : ['RANDOM PHOTOCARD YOUR PICK!', '랜덤 포카, 걸그룹 / 보이그룹 선택 가능'],
+    (n === 1 ? '' : 'Girl group or boy group? You choose!\n') + 'Roll to find out how many you get!',
+    [['ROLL', () => go('B', countOf(n === 1 ? '랜덤 포카' : '랜덤 포카 (걸/보이 선택)', n === 1 ? 'RANDOM PC' : 'RANDOM PHOTOCARD'))]]);
+  if (n <= 4) return goStop([`${en} PHOTOCARD!`, `${who} 포카 (그룹 선택 가능)`], 'GO for a chance to pick your member,\nor STOP and roll for how many you get.',
+    () => go('B', m => m <= 3 ? done(['RANDOM MEMBER...', `${who} 포카 1개, 멤버 랜덤`], false, true) : done(['PICK YOUR MEMBER!', `${who} 포카 1개, 멤버 선택 가능`])),
+    () => go('B', countOf(`${who} 포카`)));
+  if (n === 5) return goStop(['MERCH!', 'merch 당첨'], 'GO for a chance to pick your group,\nor STOP and take a random merch.',
+    () => go('B', m => m <= 3 ? done(['PICK YOUR GROUP!', 'merch 그룹 선택 가능']) : random(m, true)),
+    randomMerch);
+  show(['SECRET CHANCE!', '시크릿 찬스'], 'GO for a shot at the SPECIAL REWARD,\nor STOP and take a random merch.', [['GO', () => go('B', onSecret, LOW45)], ['STOP', randomMerch, 'stop']], true);
+}
+const countOf = (item, label = 'PHOTOCARD') => n => { const c = Math.ceil(n / 2); done([`${c} ${label}${c > 1 ? 'S' : ''}!`, `${item} ${c}개`]); };
+const randomMerch = () => go('B', m => random(m));
+// 랜덤 merch: 1~3은 PC 3장, 4~6은 C 주사위로 merch/album 결정
+function random(n, sad){
+  if (n <= 3) return done(PC3);
+  if (n === 4) return done(['RANDOM ALBUM!', 'album 랜덤 1개'], false, sad);
+  if (n === 5) return done(['RANDOM MERCH!', 'merch 랜덤 1개'], false, sad);
+  show(['RANDOM MERCH OR ALBUM!', 'merch / album 중 랜덤 1개'], (sad ? 'Not this time!\n' : '') + 'Roll once more to find out which one you get.',
+    [['ROLL', () => go('C', m => done(m <= 3 ? ['RANDOM MERCH!', 'merch 랜덤 1개'] : ['RANDOM ALBUM!', 'album 랜덤 1개']))]], false, sad);
+}
+const normal = n => done(NORMAL_MERCH[n]);
+function onSecret(n){
+  if (n < 6) return normal(n);
+  goStop(['LUCKY 6!', '6이 나왔어요'], 'One last roll for the SPECIAL REWARD?\nGO to try, or STOP and take your merch.',
+    () => go('C', m => m === 6 ? done(SPECIAL, true) : done(NORMAL_MERCH[m], false, true), LOW45, true),
+    () => go('B', normal, NO6));
+}
+$('stage').onclick = roll;
+start();
+</script>
+</body>
+</html>
