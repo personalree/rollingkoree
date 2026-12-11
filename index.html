@@ -20,8 +20,8 @@ body[data-die="B"]{--bg:#fff;--ink:#000;--face:#111;--dot:#fff;--edge:#666}
 #stage{width:100%;height:100%;display:grid;place-items:center;-webkit-perspective:1100px;perspective:1100px;cursor:pointer;touch-action:manipulation;outline:none}
 #hop,#tilt,#cube{width:var(--s);height:var(--s);position:relative;-webkit-transform-style:preserve-3d;transform-style:preserve-3d}
 #tilt{transform:rotateX(-18deg) rotateY(-20deg);transition:transform .4s}
-#tilt.front{transform:rotateX(0deg) rotateY(0deg);transition:transform .7s ease 2.2s}
-#cube{transition:transform 3.6s cubic-bezier(.15,.7,.2,1)}
+#tilt.front{transform:rotateX(0deg) rotateY(0deg);transition:transform .7s ease 2.6s}
+#cube{transition:transform 3.6s cubic-bezier(.25,.55,.45,1)}
 #hop.roll{animation:hop 3.6s ease-out}
 @keyframes hop{30%{transform:translateY(-14vh) scale(.82)}70%{transform:translateY(2vh)}84%{transform:translateY(-3vh)}}
 .f{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center;padding:9%;-webkit-backface-visibility:hidden;backface-visibility:hidden;background:var(--face);box-shadow:inset 0 0 calc(var(--s)*.12) rgba(128,128,128,.45),inset 0 0 0 2px var(--edge);outline:1px solid var(--edge)}
@@ -119,7 +119,7 @@ function roll(){
   $('hop').classList.remove('roll'); void $('hop').offsetWidth; $('hop').classList.add('roll');
   setTimeout(() => {
     navigator.vibrate?.(60);
-    setTimeout(() => { busy = false; next(n); }, 900);
+    setTimeout(() => { busy = false; next(n); }, 250);
   }, 3600);
 }
 function fanfare(big, sad){
