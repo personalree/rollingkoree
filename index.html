@@ -62,14 +62,15 @@ button:focus-visible{outline:3px solid #888;outline-offset:3px}
 <body>
 <div id="stage" role="button" tabindex="0" aria-label="주사위 굴리기"><div id="hop"><div id="tilt"><div id="cube"></div></div></div></div>
 <div id="veil" hidden><div id="card" role="dialog" aria-modal="true" aria-labelledby="ttl"><h1 id="ttl" lang="en"></h1><p id="ko"></p><div id="more"><p id="desc"></p><div id="btns"></div></div></div></div>
-<div id="handle"><span>TikTok</span><span>YouTube</span><span>Instagram</span><b>@KOREEDORI</b></div>
+<div id="handle"><span>TikTok</span><span>YouTube</span><span>Instagram</span><span>REDNOTE</span><b>@KOREEDORI</b></div>
 <script>
 // ===== 주사위 눈 1~6의 확률 비중 (A 주사위) =====
-const FAIR = [1,1,1,1,1,1], FIRST = [23,22,23,22,8,2];
+const FAIR = [1,1,1,1,1,1], FIRST = [21,20,21,21,15,2];
 // 개수 굴리기(B) 확률: 1장 40%, 2장 40%, 3장 20%
 const COUNT_ODDS = [20,20,20,20,10,10];
-// 럭키 넘버가 나올 확률 5%, 나머지 5개는 각 19%
-const luckyOdds = L => [1,2,3,4,5,6].map(i => i === L ? 5 : 19);
+// 럭키 넘버 적중 확률(%): 5번 10, 6번 5 (나머지 5개 눈은 균등)
+const LUCKY_HIT = {5:10, 6:5};
+const luckyOdds = (L, from) => [1,2,3,4,5,6].map(i => i === L ? LUCKY_HIT[from] : (100 - LUCKY_HIT[from]) / 5);
 // ==========================================
 const $ = id => document.getElementById(id);
 const PIPS = {1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
@@ -179,15 +180,16 @@ const goStop = (title, desc, onGo, onStop) => show(title, desc, [['GO', onGo], [
 const done = (title, special, sad) => show(title, sad ? 'Not this time, but this one is yours!' : 'Congratulations!', [['FOLLOW @KOREEDORI', start]], special, sad);
 
 function start(){ arm('A', onA, FIRST); }
+const RACE2 = ['30s POCA RACE!|(2 PCS)', '30초 포카 레이스 2장'];
 const RACE3 = ['30s POCA RACE!|(3 PCS)', '30초 포카 레이스 3장'];
 const count = n => Math.ceil(n / 2);   // B 주사위: 1·2 → 1장, 3·4 → 2장, 5·6 → 3장
-// GO: 럭키 넘버(1~6)를 고르고 C 주사위를 굴림. 맞으면 merch 선택(10%), 아니면 포카 레이스 3장
-const luckyPick = special => show(['PICK YOUR LUCKY NUMBER!', '럭키 넘버를 골라주세요'], 'Roll the dice.\nHit your number and pick any merch you want!',
+// GO: 럭키 넘버(1~6)를 고르고 C 주사위를 굴림. 맞으면 보상 선택, 아니면 5번은 포카 레이스 2장 / 6번은 3장
+// from: 5번이면 앨범, 6번이면 merch/album/polaroid
+const luckyPick = from => show(['PICK YOUR LUCKY NUMBER!', '럭키 넘버를 골라주세요'],
+  from === 5 ? 'Roll the dice.\nHit your number and win an ALBUM!' : 'Roll the dice.\nHit your number and pick MERCH, ALBUM or POLAROID!',
   [1,2,3,4,5,6].map(L => [String(L), () => go('C', m => m === L
-    ? done(special ? ['PICK YOUR MERCH OR POLAROID!', '럭키 넘버 적중! 원하는 merch 또는 폴라로이드 선택 가능'] : ['PICK YOUR MERCH!', '럭키 넘버 적중! 원하는 merch 선택 가능'], true)
-    : done(RACE3, false, true), luckyOdds(L)), 'num']), false, false, true);
-const choice = (title, special) => show(title, 'GO to pick a lucky number and win any merch you want,\nor STOP and take the 30s POCA RACE (3 PCS).',
-  [['GO', () => luckyPick(special)], ['STOP', () => done(RACE3), 'stop']], special);
+    ? done(from === 5 ? ['ALBUM!', '럭키 넘버 적중! 앨범 당첨'] : ['PICK MERCH, ALBUM OR POLAROID!', '럭키 넘버 적중! merch / 앨범 / 폴라로이드 중 선택 가능'], true)
+    : done(from === 5 ? RACE2 : RACE3, false, true), luckyOdds(L, from)), 'num']), false, false, true);
 function onA(n){
   if (n === 1) return done(['RANDOM PAGE POCA!', '랜덤 페이지 포카 1장']);
   if (n === 2) return show(['RANDOM PAGE POCAs!', '랜덤 페이지 포카'], 'Roll to find out how many you get!',
@@ -195,8 +197,10 @@ function onA(n){
   if (n === 3) return done(['30s POCA RACE!|(1 PC)', '30초 포카 레이스 1장']);
   if (n === 4) return show(['30s POCA RACE!', '30초 포카 레이스'], 'Roll to find out how many you get!',
     [['ROLL', () => go('B', m => { const c = count(m); done([`30s POCA RACE!|(${c} PC${c > 1 ? 'S' : ''})`, `30초 포카 레이스 ${c}장`]); }, COUNT_ODDS)]]);
-  if (n === 5) return choice(['YOUR CHOICE!', '선택']);
-  choice(['SECRET CHANCE!', '시크릿 찬스'], true);
+  if (n === 5) return show(['YOUR CHOICE!', '선택'], 'GO to pick a lucky number and win an ALBUM,\nor STOP and take the 30s POCA RACE (3 PCS).',
+    [['GO', () => luckyPick(5)], ['STOP', () => done(RACE3), 'stop']]);
+  show(['SECRET CHANCE!', '시크릿 찬스'], 'GO to pick a lucky number and win MERCH, ALBUM or POLAROID,\nor STOP and choose 3 POCAs or an ALBUM.',
+    [['GO', () => luckyPick(6)], ['STOP', () => done(['PICK 3 POCAs OR AN ALBUM!', '포카 3장 / 앨범 중 선택 가능']), 'stop']], true);
 }
 $('stage').onclick = roll;
 start();
